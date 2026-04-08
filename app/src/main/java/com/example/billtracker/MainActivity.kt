@@ -1,5 +1,6 @@
-package com.example.billtracker
+﻿package com.example.billtracker
 
+import androidx.compose.foundation.verticalScroll
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -165,7 +166,7 @@ fun BillScreen(viewModel: BillViewModel) {
                 }
                 Spacer(modifier = Modifier.height(16.dp))
                 
-                LazyColumn(modifier = Modifier.weight(1f)) {
+                LazyColumn(modifier = Modifier.weight(1f), contentPadding = PaddingValues(bottom = 88.dp)) {
                     items(bills) { billWithTag ->
                         Card(
                             modifier = Modifier
@@ -227,6 +228,9 @@ fun BillScreen(viewModel: BillViewModel) {
                 CalendarScreen(bills, currentBudget, onAddRecordRequested = { targetDateMillis ->
                     initialAddDate = targetDateMillis
                     editingBill = null
+                    showSheet = true
+                }, onEditRecordRequested = { bill ->
+                    editingBill = bill
                     showSheet = true
                 })
             }
@@ -334,11 +338,15 @@ fun AddBillSheet(tags: List<Tag>, initialBill: BillWithTag?, onSave: (Double, In
         }
     }
 
+    var showImagePreview by remember { mutableStateOf(false) }
+    
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 24.dp, vertical = 16.dp)
-            .padding(bottom = 32.dp)
+            .navigationBarsPadding()
+            .imePadding()
+            .verticalScroll(androidx.compose.foundation.rememberScrollState())
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -478,7 +486,7 @@ fun AddBillSheet(tags: List<Tag>, initialBill: BillWithTag?, onSave: (Double, In
                     AsyncImage(
                         model = imagePath,
                         contentDescription = "附件截图",
-                        modifier = Modifier.size(120.dp),
+                        modifier = Modifier.size(120.dp).clickable { showImagePreview = true },
                         contentScale = androidx.compose.ui.layout.ContentScale.Crop
                     )
                 }
@@ -541,3 +549,4 @@ fun AddBillSheet(tags: List<Tag>, initialBill: BillWithTag?, onSave: (Double, In
         }
     }
 }
+

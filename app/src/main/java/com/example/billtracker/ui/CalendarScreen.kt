@@ -22,6 +22,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import com.example.billtracker.data.BillWithTag
 import com.example.billtracker.data.MonthlyBudget
 import java.util.Calendar
@@ -30,7 +32,7 @@ import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CalendarScreen(bills: List<BillWithTag>, currentBudget: MonthlyBudget?, onAddRecordRequested: (Long) -> Unit) {
+fun CalendarScreen(bills: List<BillWithTag>, currentBudget: MonthlyBudget?, onAddRecordRequested: (Long) -> Unit, onEditRecordRequested: (BillWithTag) -> Unit) {
     // Current actual time
     val todayCal = Calendar.getInstance()
     
@@ -61,7 +63,7 @@ fun CalendarScreen(bills: List<BillWithTag>, currentBudget: MonthlyBudget?, onAd
             }
             
             Text(
-                "${currentYearRaw}年 ${currentMonthRaw + 1}月", 
+                "年 月", 
                 style = MaterialTheme.typography.titleLarge, 
                 fontWeight = FontWeight.Bold
             )
@@ -152,7 +154,7 @@ fun CalendarScreen(bills: List<BillWithTag>, currentBudget: MonthlyBudget?, onAd
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text("剩余可用: ￥" + String.format("%.2f", currentBalance), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                Text("本月剩余: ${remainingDays} 天", style = MaterialTheme.typography.bodyMedium)
+                                Text("本月剩余:  天", style = MaterialTheme.typography.bodyMedium)
                             }
                             Spacer(modifier = Modifier.height(12.dp))
                             Divider(color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.2f))
@@ -204,7 +206,7 @@ fun CalendarScreen(bills: List<BillWithTag>, currentBudget: MonthlyBudget?, onAd
                                     val dayIncome = dayBills.filter { it.bill.isIncome }.sumOf { it.bill.amount }
                                     val dayExpense = dayBills.filter { !it.bill.isIncome }.sumOf { it.bill.amount }
                                     val net = dayIncome - dayExpense
-                                    val hasImage = dayBills.any { it.bill.imagePath != null }
+                                    val firstImage = dayBills.firstOrNull { it.bill.imagePath != null }?.bill?.imagePath
                                     
                                     val isToday = dayNum == currentDay
                                     
@@ -216,35 +218,38 @@ fun CalendarScreen(bills: List<BillWithTag>, currentBudget: MonthlyBudget?, onAd
                                             .clip(RoundedCornerShape(8.dp))
                                             .background(if (isToday) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant)
                                             .clickable { selectedDay = dayNum }
-                                            .padding(4.dp)
                                     ) {
-                                        Text(
-                                            text = dayNum.toString(), 
-                                            style = MaterialTheme.typography.bodySmall,
-                                            fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
-                                            modifier = Modifier.align(Alignment.TopStart)
-                                        )
-                                        
-                                        if (dayBills.isNotEmpty()) {
-                                            Column(
-                                                modifier = Modifier.align(Alignment.BottomEnd), 
-                                                horizontalAlignment = Alignment.End
-                                            ) {
-                                                if (hasImage) {
-                                                    Icon(
-                                                        Icons.Filled.Image, 
-                                                        contentDescription = null, 
-                                                        modifier = Modifier.size(10.dp),
-                                                        tint = MaterialTheme.colorScheme.primary
+                                        if (firstImage != null) {
+                                            AsyncImage(
+                                                model = firstImage,
+                                                contentDescription = null,
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier.fillMaxSize()
+                                            )
+                                            Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.3f)))
+                                        }
+
+                                        Box(modifier = Modifier.fillMaxSize().padding(4.dp)) {
+                                            Text(
+                                                text = dayNum.toString(), 
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
+                                                color = if (firstImage != null) Color.White else MaterialTheme.colorScheme.onSurface,
+                                                modifier = Modifier.align(Alignment.TopStart)
+                                            )
+                                            
+                                            if (dayBills.isNotEmpty()) {
+                                                Column(
+                                                    modifier = Modifier.align(Alignment.BottomEnd), 
+                                                    horizontalAlignment = Alignment.End
+                                                ) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(8.dp)
+                                                            .clip(CircleShape)
+                                                            .background(if (net >= 0) Color(0xFF4CAF50) else Color(0xFFE53935))
                                                     )
-                                                    Spacer(modifier = Modifier.height(2.dp))
                                                 }
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(8.dp)
-                                                        .clip(CircleShape)
-                                                        .background(if (net >= 0) Color(0xFF4CAF50) else Color(0xFFE53935))
-                                                )
                                             }
                                         }
                                     }
@@ -274,7 +279,7 @@ fun CalendarScreen(bills: List<BillWithTag>, currentBudget: MonthlyBudget?, onAd
         AlertDialog(
             onDismissRequest = { selectedDay = null },
             title = {
-                Text("${currentYearRaw}-${currentMonthRaw + 1}-${selectedDay} 盈亏: ￥" + String.format("%.2f", inc - exp))
+                Text("-- 盈亏: ￥" + String.format("%.2f", inc - exp))
             },
             text = {
                 Column(modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp)) {
@@ -288,7 +293,10 @@ fun CalendarScreen(bills: List<BillWithTag>, currentBudget: MonthlyBudget?, onAd
                         LazyColumn {
                             items(selectedDayBills) { b ->
                                 Row(
-                                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                    modifier = Modifier.fillMaxWidth().clickable {
+                                        selectedDay = null
+                                        onEditRecordRequested(b)
+                                    }.padding(vertical = 12.dp, horizontal = 8.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
