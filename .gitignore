@@ -1,0 +1,35 @@
+# 忽略开发进度记录
+progress.md
+
+# Gradle
+.gradle/
+/build/
+/app/build/
+
+# Android/Kotlin 常见忽略
+*.iml
+local.properties
+/.idea/
+.DS_Store
+/captures/
+.externalNativeBuild/
+.cxx/
+
+# Log Files
+*.log
+*.log.*
+
+# Keystore files
+*.jks
+*.keystore
+
+# Google Services
+google-services.json
+
+# Temporary scripts (just in case they are re-added)
+*.py
+*.pyc
+__pycache__/
+
+# OS-specific
+Thumbs.db
