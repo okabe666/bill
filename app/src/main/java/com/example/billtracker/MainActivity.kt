@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -97,6 +98,7 @@ fun BillScreen(viewModel: BillViewModel) {
     
     var showSheet by remember { mutableStateOf(false) }
     var editingBill by remember { mutableStateOf<BillWithTag?>(null) }
+    var initialDateMillisForAdd by remember { mutableStateOf<Long?>(null) }
     var currentTab by remember { mutableStateOf(0) }
     var showBudgetDialog by remember { mutableStateOf(false) }
     var initialAddDate by remember { mutableStateOf<Long?>(null) }
@@ -166,59 +168,81 @@ fun BillScreen(viewModel: BillViewModel) {
                 }
                 Spacer(modifier = Modifier.height(16.dp))
                 
+                val groupedBills = bills.groupBy { 
+                    SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date(it.bill.date))
+                }.toSortedMap(compareByDescending { it })
+                
                 LazyColumn(modifier = Modifier.weight(1f), contentPadding = PaddingValues(bottom = 88.dp)) {
-                    items(bills) { billWithTag ->
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 6.dp)
-                                .clickable {
-                                    editingBill = billWithTag
-                                    showSheet = true
-                                },
-                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(16.dp).fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Surface(
-                                        shape = androidx.compose.foundation.shape.CircleShape,
-                                        color = MaterialTheme.colorScheme.secondaryContainer,
-                                        modifier = Modifier.padding(end = 16.dp).size(48.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = getIconByName(billWithTag.tag.iconName),
-                                            contentDescription = billWithTag.tag.name,
-                                            modifier = Modifier.padding(12.dp),
-                                            tint = MaterialTheme.colorScheme.onSecondaryContainer
-                                        )
-                                    }
-                                    Column {
-                                        Text(text = billWithTag.tag.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
-                                        if (billWithTag.bill.remark.isNotBlank()) {
-                                            Text(text = billWithTag.bill.remark, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        }
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        val dateStr = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(billWithTag.bill.date))
-                                        Text(text = dateStr, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
-                                    }
-                                }
-                                Text(
-                                    text = (if (billWithTag.bill.isIncome) "+" else "-") + "￥${billWithTag.bill.amount}",
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (billWithTag.bill.isIncome) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
-                                )
-                            }
-                        }
-                    }
-                    if (bills.isEmpty()) {
+                    if (groupedBills.isEmpty()) {
                         item { 
                             Text(text = "暂无账单，点击右下角添加！", modifier = Modifier.padding(16.dp), color = MaterialTheme.colorScheme.outline)
+                        }
+                    } else {
+                        groupedBills.forEach { (dateString, dailyBills) ->
+                            item {
+                                val dailyIncome = dailyBills.filter { it.bill.isIncome }.sumOf { it.bill.amount }
+                                val dailyExpense = dailyBills.filter { !it.bill.isIncome }.sumOf { it.bill.amount }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(text = dateString, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        text = "收:￥${String.format("%.2f", dailyIncome)}  支:￥${String.format("%.2f", dailyExpense)}", 
+                                        style = MaterialTheme.typography.labelSmall, 
+                                        color = MaterialTheme.colorScheme.outline
+                                    )
+                                }
+                            }
+                            items(dailyBills) { billWithTag ->
+                                Card(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 4.dp)
+                                        .clickable {
+                                            editingBill = billWithTag
+                                            showSheet = true
+                                        },
+                                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(16.dp).fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Surface(
+                                                shape = androidx.compose.foundation.shape.CircleShape,
+                                                color = MaterialTheme.colorScheme.secondaryContainer,
+                                                modifier = Modifier.padding(end = 16.dp).size(48.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = getIconByName(billWithTag.tag.iconName),
+                                                    contentDescription = billWithTag.tag.name,
+                                                    modifier = Modifier.padding(12.dp),
+                                                    tint = MaterialTheme.colorScheme.onSecondaryContainer
+                                                )
+                                            }
+                                            Column {
+                                                Text(text = billWithTag.tag.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+                                                if (billWithTag.bill.remark.isNotBlank()) {
+                                                    Text(text = billWithTag.bill.remark, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                }
+                                                Spacer(modifier = Modifier.height(4.dp))
+                                                val timeStr = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(billWithTag.bill.date))
+                                                Text(text = timeStr, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+                                            }
+                                        }
+                                        Text(
+                                            text = (if (billWithTag.bill.isIncome) "+" else "-") + "￥${billWithTag.bill.amount}",
+                                            style = MaterialTheme.typography.titleLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (billWithTag.bill.isIncome) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -281,11 +305,12 @@ fun BillScreen(viewModel: BillViewModel) {
             AddBillSheet(
                 tags = tags,
                 initialBill = editingBill,
-                onSave = { amount, tagId, remark, isIncome, imagePath ->
+                initialAddDate = initialAddDate,
+                onSave = { amount, tagId, remark, isIncome, imagePath, dateMillis ->
                     if (editingBill != null) {
-                        viewModel.updateBill(editingBill!!.bill.copy(amount = amount, tagId = tagId, remark = remark, isIncome = isIncome, imagePath = imagePath))
+                        viewModel.updateBill(editingBill!!.bill.copy(amount = amount, tagId = tagId, remark = remark, isIncome = isIncome, imagePath = imagePath, date = dateMillis))
                     } else {
-                        viewModel.addBill(amount, tagId, remark, isIncome, imagePath, dateMillis = initialAddDate)
+                        viewModel.addBill(amount, tagId, remark, isIncome, imagePath, dateMillis = dateMillis)
                     }
                     showSheet = false
                 },
@@ -305,7 +330,7 @@ fun BillScreen(viewModel: BillViewModel) {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun AddBillSheet(tags: List<Tag>, initialBill: BillWithTag?, onSave: (Double, Int, String, Boolean, String?) -> Unit, onAddTag: (String) -> Unit, onDelete: () -> Unit) {
+fun AddBillSheet(tags: List<Tag>, initialBill: BillWithTag?, initialAddDate: Long?, onSave: (Double, Int, String, Boolean, String?, Long) -> Unit, onAddTag: (String) -> Unit, onDelete: () -> Unit) {
     var amountStr by remember { mutableStateOf(initialBill?.bill?.amount?.toString()?.removeSuffix(".0") ?: "") }
     var remark by remember { mutableStateOf(initialBill?.bill?.remark ?: "") }
     var selectedTagId by remember { mutableStateOf<Int?>(initialBill?.bill?.tagId ?: tags.firstOrNull()?.id) }
@@ -313,6 +338,10 @@ fun AddBillSheet(tags: List<Tag>, initialBill: BillWithTag?, onSave: (Double, In
     var imagePath by remember { mutableStateOf<String?>(initialBill?.bill?.imagePath) }
     var showNewTagDialog by remember { mutableStateOf(false) }
     var newTagName by remember { mutableStateOf("") }
+    
+    // State for Date editing
+    var billDateMillis by remember { mutableStateOf(initialBill?.bill?.date ?: initialAddDate ?: System.currentTimeMillis()) }
+    var showDatePicker by remember { mutableStateOf(false) }
     
     val context = LocalContext.current
     var tempImageUri by remember { mutableStateOf<Uri?>(null) }
@@ -390,6 +419,24 @@ fun AddBillSheet(tags: List<Tag>, initialBill: BillWithTag?, onSave: (Double, In
             singleLine = true,
             textStyle = MaterialTheme.typography.headlineSmall
         )
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // Date Editor UI
+        Surface(
+            modifier = Modifier.fillMaxWidth().clickable { showDatePicker = true },
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.padding(16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("账单日期", style = MaterialTheme.typography.bodyLarge)
+                val dateStr = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(billDateMillis))
+                Text(dateStr, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            }
+        }
         Spacer(modifier = Modifier.height(20.dp))
         
         // 来源/标签选择区
@@ -506,7 +553,7 @@ fun AddBillSheet(tags: List<Tag>, initialBill: BillWithTag?, onSave: (Double, In
             onClick = {
                 val amount = amountStr.toDoubleOrNull()
                 if (amount != null && amount > 0 && selectedTagId != null) {
-                    onSave(amount, selectedTagId!!, remark, isIncome, imagePath)
+                    onSave(amount, selectedTagId!!, remark, isIncome, imagePath, billDateMillis)
                 }
             },
             modifier = Modifier.fillMaxWidth().height(56.dp),
@@ -546,6 +593,60 @@ fun AddBillSheet(tags: List<Tag>, initialBill: BillWithTag?, onSave: (Double, In
                     }
                 }
             )
+        }
+    }
+
+    // Zoomed Image view Dialog
+    if (showImagePreview && imagePath != null) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { showImagePreview = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false) // Full screen
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.9f))
+                    .clickable { showImagePreview = false },
+                contentAlignment = Alignment.Center
+            ) {
+                AsyncImage(
+                    model = imagePath,
+                    contentDescription = "大图预览",
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit
+                )
+                IconButton(
+                    onClick = { showImagePreview = false },
+                    modifier = Modifier.align(Alignment.TopEnd).padding(16.dp).statusBarsPadding()
+                ) {
+                    Icon(androidx.compose.material.icons.Icons.Filled.Close, contentDescription = "关闭", tint = androidx.compose.ui.graphics.Color.White)
+                }
+            }
+        }
+    }
+    
+    // Date Picker Dialog
+    if (showDatePicker) {
+        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = billDateMillis)
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    datePickerState.selectedDateMillis?.let { 
+                        val oldCal = java.util.Calendar.getInstance().apply { timeInMillis = billDateMillis }
+                        val newCal = java.util.Calendar.getInstance().apply { timeInMillis = it }
+                        newCal.set(java.util.Calendar.HOUR_OF_DAY, oldCal.get(java.util.Calendar.HOUR_OF_DAY))
+                        newCal.set(java.util.Calendar.MINUTE, oldCal.get(java.util.Calendar.MINUTE))
+                        billDateMillis = newCal.timeInMillis
+                    }
+                    showDatePicker = false
+                }) { Text("确定") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) { Text("取消") }
+            }
+        ) {
+            DatePicker(state = datePickerState)
         }
     }
 }
