@@ -33,3 +33,5 @@ __pycache__/
 
 # OS-specific
 Thumbs.db
+
+RELEASE.md
